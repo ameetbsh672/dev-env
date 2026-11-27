@@ -30,9 +30,12 @@ scripts/job.sh start e2e -- scripts/e2e.sh my-app
 | `new-app.sh <app>` | scaffold a complete app: repo, .NET, EF migration, Angular+Tailwind, Playwright, verified build |
 | `app-up.sh <app>` / `app-down.sh <app>` | build+start / stop an app's api and web containers |
 | `new-db.sh <app>` | create the app database (idempotent) |
-| `e2e.sh <app> [--fresh] [--evidence M<n>] [args]` | run the Playwright suite; `--fresh` resets the database |
+| `verify.sh <app> [--evidence M<n>]` | milestone gate: .NET + Angular tests, build, deploy, Playwright, one summary |
+| `e2e.sh <app> [--evidence M<n>] [args]` | run Playwright against a throwaway `<app>_e2e_db`; your data is untouched |
+| `remove-example.sh <app>` | remove the scaffold's example feature (refuses if it was edited) |
+| `selftest.sh` | regression test for dev-env itself (run as a job after changes) |
 | `wait-healthy.sh <app>` | wait for `/api/health`, print logs on failure (used by app-up) |
-| `drop-db.sh <app> [--test]` | drop the app database (and the test database) |
+| `drop-db.sh <app> [--e2e \| --all]` | drop the app database, the e2e one, or all three |
 | `app-remove.sh <app> --yes` | permanently delete an app: containers, images, databases, folder |
 | `dotnet.sh <app> <args>` | run the dotnet CLI in a container |
 | `ef.sh <app> migrations add <Name>` | EF Core migration with pinned `dotnet-ef` |
@@ -46,6 +49,12 @@ scripts/job.sh start e2e -- scripts/e2e.sh my-app
 - NuGet: `~/.cache/devenv-nuget` (dotnet.sh and Docker builds)
 - EF tools: `~/.cache/devenv-dotnet-tools`
 - npm uses `prefer-offline`, so cached installs don't wait on the registry.
+
+## Data and network
+- Each app has `<app>_db` (yours), `<app>_test_db` (xUnit) and `<app>_e2e_db` (Playwright). Tests never touch `<app>_db`.
+- While an e2e run is active, the app URL serves the e2e database. If a restore ever fails, run `app-up.sh <app>`.
+- Traefik and SQL Server listen on loopback only.
+- The `app-builder` skill lives in `skill/` and is linked from `~/.claude/skills/`.
 
 ## Conventions
 - Kebab-case app name, e.g. `task-board` -> `http://task-board.localhost`, DB `task_board_db`.

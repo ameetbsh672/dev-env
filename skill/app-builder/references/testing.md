@@ -25,8 +25,8 @@
 - Selectors by role or label: `getByRole('button', { name: 'Save' })`, `getByLabel('Title')`. Add `data-testid` for lists and status text.
 - Assertions prove the criterion (`toHaveText`, `toHaveCount`, `toHaveURL`), not just that a page loads.
 - **Wait for data before a screenshot** (`await expect(list).toBeVisible()`). Otherwise the evidence shows a spinner, and the test still passes.
-- Run as a job: `scripts/job.sh start e2e-<app> -- scripts/e2e.sh <app> [--fresh] [--evidence M<n>] [--grep "name"]`.
-- `--fresh` recreates the app database, so seeded counts are reliable. `workers: 1` in `playwright.config.ts` runs specs one at a time against one database (keep it; the default runs spec files in parallel and makes empty-state tests flaky): use unique names for created data, and don't depend on test order.
+- The full gate is `verify.sh <app> [--evidence M<n>]`. For one test: `e2e.sh <app> --grep "name"` (as a job).
+- Every run uses a new, empty `<app>_e2e_db`; the app's own data is never touched. While tests run, the app URL shows test data. `workers: 1` in `playwright.config.ts` runs specs one at a time against one database (keep it; the default runs spec files in parallel and makes empty-state tests flaky): use unique names for created data, and don't depend on test order.
 - On failure: `e2e/test-results/*/test-failed-1.png` and the trace. Read the screenshot.
 
 ## Screenshot evidence

@@ -36,12 +36,14 @@ Conventions:
 | Tailwind | 4.x with `@tailwindcss/postcss` | `.postcssrc.json` + `@import "tailwindcss";` |
 | Playwright | 1.49.0 | must match the container image |
 | SQL Server | 2022 | |
+| Node | 26 (`NODE_IMAGE`) | |
 | Traefik | v3.6 | v3.5 and older fail against Docker 29 |
 
 ## Frontend (Angular)
 
 ```
 web/src/app/
+  app.ts, app.html   shell: title, API status, router outlet
   core/api/          API base URL, shared services (health)
   shared/components/ reusable UI
   features/<feature>/
@@ -54,7 +56,7 @@ web/src/app/
 
 - Standalone components, `ChangeDetectionStrategy.OnPush`, signals for local state.
 - API calls use relative `/api/...`. Same origin, so no CORS and no environment switching.
-- Every page has an `<h1>`. Form controls have labels (`getByLabel` works in Playwright).
+- The shell owns the `<h1>`; pages start at `<h2>`. Form controls have labels (`getByLabel` works in Playwright).
 - Tailwind utilities in templates. Extract a shared component rather than writing `@apply` rules.
 
 ## Adding a feature (pattern from the example)
@@ -67,19 +69,4 @@ web/src/app/
 7. Tests at each layer.
 
 ## Replacing the example (first real milestone)
-Delete:
-- `src/<App>.{Domain,Application,Infrastructure}/Greetings/`
-- `src/<App>.Api/Controllers/GreetingsController.cs`
-- `src/<App>.Infrastructure/Persistence/Migrations/` (all files; then create a fresh `Init` with `ef.sh`)
-- `tests/<App>.UnitTests/GreetingTests.cs`
-- `web/src/app/features/greetings/`
-
-Edit:
-- `AppDbContext.cs`: swap the `DbSet`
-- `Application/DependencyInjection.cs` and `Infrastructure/DependencyInjection.cs`: swap registrations
-- `IntegrationTests/ApiTests.cs`: remove the greetings test and its record
-- `web/src/app/app.routes.ts`: point at the new feature. Keep the app `<h1>` and the health status (`data-testid="health-status"`) on the home page, since the smoke test uses them
-- `e2e/tests/smoke.spec.ts`: replace the `greeting-list` wait with an element of the new page
-
-Check nothing is left: `grep -ri greeting src tests web/src e2e/tests` prints nothing.
-Then deploy with `app-up.sh` and test with `e2e.sh <app> --fresh` (the old tables go with the old database).
+`~/Work/dev-env/scripts/remove-example.sh <app>` deletes the Greetings code and migration and leaves an empty `AppDbContext`, empty DI registrations, a health-only integration test and a placeholder `features/home` page. Then add your feature (pattern above), point `app.routes.ts` at it, delete `features/home` once unused, and create the `Init` migration with `ef.sh`.

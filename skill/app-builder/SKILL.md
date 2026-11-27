@@ -15,6 +15,8 @@ Read the reference files only when the phase needs them:
 - `references/git-conventions.md` — commit messages
 - Troubleshooting: `~/Work/dev-env/README.md`
 
+This skill is versioned in `~/Work/dev-env/skill/app-builder` (`~/.claude/skills/app-builder` links to it). After changing scripts or templates, run `scripts/selftest.sh` as a job and commit in dev-env.
+
 ## Ground rules
 
 - **Long commands run as jobs**: `~/Work/dev-env/scripts/job.sh start <name> -- <cmd>`, then `job.sh wait <name> <seconds>` with a Bash `timeout` greater than that (e.g. `540` and `600000`). Never write `until`/`while` polling loops, and never use `pgrep -f` or `pkill -f` (they match their own command line).
@@ -28,7 +30,7 @@ Read the reference files only when the phase needs them:
 Use this when `~/Work/<app>/.git` exists and has `docs/MILESTONES.md`. Skip Phases 0–3.
 
 1. Run `env-up.sh` and `status.sh`. Read `docs/PLAN.md`, `docs/MILESTONES.md`, `git log --oneline` and `git status`. Report uncommitted changes before touching them.
-2. Confirm the baseline: `dotnet.sh <app> test -nologo`, then `app-up.sh <app>` and `e2e.sh <app> --fresh` as jobs. Fix or report failures before adding anything.
+2. Confirm the baseline: run `verify.sh <app>` as a job. Fix or report failures before adding anything.
 3. New work: add it to `PLAN.md` and as a new milestone in `MILESTONES.md`, commit `docs: plan M<n>`. Unfinished milestone: continue at its first incomplete step.
 4. Continue with Phase 4. Update tests of older milestones only when their behavior intentionally changed.
 
@@ -63,7 +65,7 @@ A repository without `docs/MILESTONES.md` wasn't built by this skill: stop and a
 
 If it fails, read the log, fix the cause, clear the half-made app with `app-remove.sh <app> --yes` (this deletes `docs/` too, so copy the plan out first), and rerun.
 
-The example feature (Greetings) is a pattern to copy, not a deliverable. Replace it in the first real milestone (`references/architecture.md`, "Replacing the example").
+The example feature (Greetings) is a pattern to copy, not a deliverable. Read it first, then remove it in the first real milestone with `remove-example.sh` (Phase 4). The title and API status live in the app shell (`app.html`) and stay.
 
 Then deploy and check it:
 ```bash
@@ -78,14 +80,14 @@ Close M0: open `docs/evidence/M0/home.png` with Read, commit it (`test(M0): capt
 
 ## Phase 4 — Per-milestone loop
 
-Each numbered step is its own commit. Don't batch. In the first real milestone, step 2 also removes the example, in the same commit (`feat(M1): replace example with <feature> backend`), so the solution builds after it. The old UI is removed in step 4.
+Each numbered step is its own commit. Don't batch. In the first real milestone, run `~/Work/dev-env/scripts/remove-example.sh <app>` **before step 1** and commit `refactor(M1): remove example feature`. It leaves a building app with a placeholder home page, and refuses if the example was edited. Your first migration is then `Init`.
 
 1. **Tests first**: xUnit unit tests in `tests/<App>.UnitTests`, integration tests in `tests/<App>.IntegrationTests` (see `references/testing.md`). Run `~/Work/dev-env/scripts/dotnet.sh <app> test -nologo`. New tests must fail for the right reason (add unit tests only where there is domain logic). Commit `test(M<n>): ...`.
 2. **Backend**: Domain → Application → Infrastructure → Api. Keep controllers thin. Run tests until green. Commit `feat(M<n>): ...`.
 3. **Migration** (when the schema changes): `~/Work/dev-env/scripts/ef.sh <app> migrations add <Name>`. Commit `feat(M<n>): add <name> migration`. Migrations apply at API startup in Development.
 4. **Frontend**: feature folder `web/src/app/features/<feature>/` (standalone components, a service calling `/api`, a lazy route, and a spec for the new behavior). Run `~/Work/dev-env/scripts/ng.sh <app> npx ng test --watch=false` and `ng.sh <app> npx ng build`. Commit `feat(M<n>): ...`.
-5. **Deploy**: `app-up.sh <app>` as a job. It exits non-zero and prints container logs if `/api/health` doesn't answer `Healthy`. Wait for the job to succeed before step 6.
-6. **Playwright**: write `e2e/tests/<feature>.spec.ts` for the acceptance criteria. Run `e2e.sh <app> --fresh --evidence M<n>` as a job. Always use `--fresh` for the full suite (empty-state and count assertions need a clean database). Omit `--evidence` for plain regression runs. On failure, read `e2e/test-results/` (screenshot, trace), fix, rerun. Commit `test(M<n>): ...`.
+5. **Playwright**: write `e2e/tests/<feature>.spec.ts` for the acceptance criteria.
+6. **Gate**: run `verify.sh <app> --evidence M<n>` as a job. It runs `dotnet test`, `ng test`, `ng build`, deploy and Playwright, stops at the first failure and prints a summary. On failure read the log it names (and `e2e/test-results/` for browser failures), fix, rerun. Commit `test(M<n>): ...`. Use plain `verify.sh <app>` for regression runs.
 7. **Evidence**: screenshots through `evidencePath('M<n>', '<name>')`, written to `docs/evidence/M<n>/`. Earlier milestones' files are kept unless you pass `--evidence` for them. **Open each key screenshot with Read** and confirm it shows what the criterion says (data present, no spinner, no error). Commit `test(M<n>): capture screenshot evidence`.
 8. **Close**: tick the milestone in `docs/MILESTONES.md`, list the evidence, note test counts. Commit `docs(M<n>): mark milestone complete`.
 
@@ -95,8 +97,8 @@ Report: URL, milestones done, test counts (xUnit, Angular, Playwright), evidence
 
 ## Removing an app
 
-Only when the user asks: `~/Work/dev-env/scripts/app-remove.sh <app> --yes` deletes the folder (and its git history), containers, images and databases. It can't be undone.
+Only when the user asks: `~/Work/dev-env/scripts/app-remove.sh <app> --yes` deletes the folder (and its git history), containers, images and its databases. It can't be undone.
 
 ## Done means
 
-A milestone is done only when all of these are true: unit and integration tests pass; `ng test` and `ng build` pass; `e2e.sh` exits 0 against the deployed app; the evidence screenshots were opened and checked. A failed step gets fixed in the same step, never skipped.
+A milestone is done only when `verify.sh` exits 0 and the evidence screenshots were opened and checked. A failed step gets fixed in the same step, never skipped.
