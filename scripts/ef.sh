@@ -20,6 +20,9 @@ if [ -z "$DLL" ]; then
 fi
 REL="${DLL#"$TOOLS"/}"
 
+# Point database commands (list, update) at the app database on the shared server.
+export ConnectionStrings__Default="Server=devenv-sqlserver,1433;Database=$(app_db_name "$APP");User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+
 SRC="$WORK_DIR/$APP/src"
 PROJECTS=(-p "src/$(basename "$SRC"/*.Infrastructure)" -s "src/$(basename "$SRC"/*.Api)")
 CMD=("$@")

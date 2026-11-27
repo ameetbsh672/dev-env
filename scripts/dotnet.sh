@@ -17,7 +17,7 @@ docker run --rm \
   -e DOTNET_NOLOGO=1 -e DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=1 \
   -e MSBUILDDISABLENODEREUSE=1 -e DOTNET_CLI_USE_MSBUILD_SERVER=0 -e UseSharedCompilation=false \
-  -e MSSQL_SA_PASSWORD \
+  -e MSSQL_SA_PASSWORD -e ConnectionStrings__Default \
   -e NUGET_PACKAGES=/tmp/.nuget/packages \
   --network devnet \
   -v "$WORK_DIR/$APP:/src" \

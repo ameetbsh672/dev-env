@@ -122,6 +122,10 @@ commit "chore(M0): scaffold angular app with tailwind"
 step "8/8 Angular feature and Playwright smoke test"
 render "$TPL/scaffold/web" "web"
 render "$TPL/scaffold/e2e" "e2e"
+# Lockfile now, so it is committed and e2e.sh installs reproducibly.
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true \
+  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR/e2e:/src" -w /src node:lts-alpine \
+  npm install --package-lock-only --no-audit --no-fund >/dev/null
 commit "feat(M0): add example greetings page"
 
 # Verification: any failure stops the script with a non-zero exit code.
