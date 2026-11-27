@@ -10,7 +10,11 @@ load_env
 APP="${1:?usage: new-app.sh <app-name>}"
 validate_app_name "$APP"
 DIR="$WORK_DIR/$APP"
-[ -e "$DIR" ] && { echo "$DIR already exists" >&2; exit 1; }
+# Allowed: a folder that holds only docs/ (plan and milestones written before scaffolding).
+if [ -e "$DIR/.git" ]; then echo "$DIR is already a repository" >&2; exit 1; fi
+if [ -e "$DIR" ] && [ -n "$(find "$DIR" -mindepth 1 -maxdepth 1 ! -name docs)" ]; then
+  echo "$DIR already exists and is not just docs/" >&2; exit 1
+fi
 
 PASCAL="$(echo "$APP" | awk -F- '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1)) substr($i,2)}')"
 DB="$(app_db_name "$APP")"
@@ -48,6 +52,9 @@ step "1/8 repository"
 mkdir -p "$DIR" "$DEVENV_ROOT/.jobs" && cd "$DIR"
 git init -q -b main
 cp "$TPL/app/.gitignore" .
+if [ -d docs ]; then git add docs && git commit -qm "docs: add project plan and milestones
+
+$TRAILER" && echo "   committed: docs: add project plan and milestones"; fi
 printf '# %s\n\nLocal app built with app-builder. Served at http://%s.localhost\n\nSee docs/PLAN.md and docs/MILESTONES.md.\n' "$APP" "$APP" > README.md
 commit "chore: init repository"
 
