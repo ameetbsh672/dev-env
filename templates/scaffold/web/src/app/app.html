@@ -1,3 +1,17 @@
 <main class="min-h-screen bg-slate-50 text-slate-900">
-  <router-outlet />
+  <div class="mx-auto max-w-5xl px-6 py-10">
+    <header class="flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-4xl font-semibold tracking-tight">__APP__</h1>
+      <p class="text-sm" data-testid="health-status">
+        API status:
+        @switch (health()) {
+          @case ('checking') { <span class="text-slate-500">checking…</span> }
+          @case ('healthy') { <span class="font-medium text-emerald-700">healthy</span> }
+          @case ('unavailable') { <span class="font-medium text-red-700">unavailable</span> }
+        }
+      </p>
+    </header>
+
+    <router-outlet />
+  </div>
 </main>

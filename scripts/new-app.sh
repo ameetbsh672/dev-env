@@ -17,9 +17,7 @@ if [ -e "$DIR" ] && [ -n "$(find "$DIR" -mindepth 1 -maxdepth 1 ! -name docs)" ]
   echo "$DIR already exists and is not just docs/" >&2; exit 1
 fi
 
-PASCAL="$(echo "$APP" | awk -F- '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1)) substr($i,2)}')"
-DB="$(app_db_name "$APP")"
-TEST_DB="${DB%_db}_test_db"
+PASCAL="$(app_pascal_name "$APP")"
 TPL="$DEVENV_ROOT/templates"
 ANGULAR_CLI_MAJOR="${ANGULAR_CLI_MAJOR:-22}"
 TRAILER="${COMMIT_TRAILER:-}"
@@ -38,18 +36,6 @@ record() {
 commit() { git add -A && record "$1"; }
 T0=$(date +%s); TLAST=$T0
 step()   { local now; now=$(date +%s); echo; echo "== [+$((now - TLAST))s, total $((now - T0))s] $*"; TLAST=$now; }
-
-# Copy a template tree into a destination, replacing placeholders in paths and contents.
-render() {
-  local src="$1" dest="$2" rel out
-  (cd "$src" && find . -type f) | while read -r f; do
-    rel="${f#./}"
-    out="$dest/${rel//__APP_PASCAL__/$PASCAL}"
-    mkdir -p "$(dirname "$out")"
-    sed -e "s/__APP_PASCAL__/$PASCAL/g" -e "s/__APP_TEST_DB__/$TEST_DB/g" \
-        -e "s/__APP_DB__/$DB/g" -e "s/__APP__/$APP/g" "$src/$rel" > "$out"
-  done
-}
 
 "$DEVENV_ROOT/scripts/env-up.sh" >/dev/null
 
@@ -91,11 +77,11 @@ find src tests -name '*.http' -delete
 commit "chore(M0): scaffold .NET solution and projects"
 
 step "4/8 API, health endpoint and example feature"
-render "$TPL/scaffold/backend/src" "src"
+render "$TPL/scaffold/backend/src" "src" "$APP"
 commit "feat(M0): add API with health endpoint and example feature"
 
 step "5/8 unit and integration tests"
-render "$TPL/scaffold/backend/tests" "tests"
+render "$TPL/scaffold/backend/tests" "tests" "$APP"
 commit "test(M0): add xunit unit and integration tests"
 
 step "6/8 EF Core migration"
@@ -120,8 +106,8 @@ rm -f web/src/app/app.spec.ts
 commit "chore(M0): scaffold angular app with tailwind"
 
 step "8/8 Angular feature and Playwright smoke test"
-render "$TPL/scaffold/web" "web"
-render "$TPL/scaffold/e2e" "e2e"
+render "$TPL/scaffold/web" "web" "$APP"
+render "$TPL/scaffold/e2e" "e2e" "$APP"
 # Lockfile now, so it is committed and e2e.sh installs reproducibly.
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true \
   -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR/e2e:/src" -w /src node:lts-alpine \

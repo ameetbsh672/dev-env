@@ -1,16 +1,5 @@
-<section class="mx-auto max-w-2xl px-6 py-16">
-  <h1 class="text-4xl font-semibold tracking-tight">__APP__</h1>
-
-  <p class="mt-4 text-sm" data-testid="health-status">
-    API status:
-    @switch (health()) {
-      @case ('checking') { <span class="text-slate-500">checking…</span> }
-      @case ('healthy') { <span class="font-medium text-emerald-700">healthy</span> }
-      @case ('unavailable') { <span class="font-medium text-red-700">unavailable</span> }
-    }
-  </p>
-
-  <h2 class="mt-12 text-lg font-semibold">Greetings</h2>
+<section class="mt-10">
+  <h2 class="text-lg font-semibold">Greetings</h2>
 
   @if (greetings() === undefined) {
     <p class="mt-4 text-slate-500">Loading…</p>

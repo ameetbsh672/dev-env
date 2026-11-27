@@ -27,3 +27,22 @@ validate_app_name() {
 app_db_name() {
   echo "${1//-/_}_db"
 }
+
+# my-app -> MyApp
+app_pascal_name() {
+  echo "$1" | awk -F- '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1)) substr($i,2)}'
+}
+
+# Copy a template tree into a destination, replacing placeholders in paths and contents.
+# Usage: render <template-dir> <destination-dir> <app-name>
+render() {
+  local src="$1" dest="$2" app="$3" pascal db rel out
+  pascal="$(app_pascal_name "$app")"; db="$(app_db_name "$app")"
+  (cd "$src" && find . -type f) | while read -r f; do
+    rel="${f#./}"
+    out="$dest/${rel//__APP_PASCAL__/$pascal}"
+    mkdir -p "$(dirname "$out")"
+    sed -e "s/__APP_PASCAL__/$pascal/g" -e "s/__APP_TEST_DB__/${db%_db}_test_db/g" \
+        -e "s/__APP_DB__/$db/g" -e "s/__APP__/$app/g" "$src/$rel" > "$out"
+  done
+}
