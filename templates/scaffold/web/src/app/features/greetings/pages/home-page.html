@@ -1,0 +1,28 @@
+<section class="mx-auto max-w-2xl px-6 py-16">
+  <h1 class="text-4xl font-semibold tracking-tight">__APP__</h1>
+
+  <p class="mt-4 text-sm" data-testid="health-status">
+    API status:
+    @switch (health()) {
+      @case ('checking') { <span class="text-slate-500">checking…</span> }
+      @case ('healthy') { <span class="font-medium text-emerald-700">healthy</span> }
+      @case ('unavailable') { <span class="font-medium text-red-700">unavailable</span> }
+    }
+  </p>
+
+  <h2 class="mt-12 text-lg font-semibold">Greetings</h2>
+
+  @if (greetings() === undefined) {
+    <p class="mt-4 text-slate-500">Loading…</p>
+  } @else if (greetings() === null) {
+    <p class="mt-4 text-red-700" role="alert">Could not load greetings.</p>
+  } @else if (greetings()!.length === 0) {
+    <p class="mt-4 text-slate-500">No greetings yet.</p>
+  } @else {
+    <ul class="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white" data-testid="greeting-list">
+      @for (greeting of greetings()!; track greeting.id) {
+        <li class="px-4 py-3">{{ greeting.message }}</li>
+      }
+    </ul>
+  }
+</section>

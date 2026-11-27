@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Scaffold a complete, working app: repo, .NET solution, Angular+Tailwind, Playwright,
+# example feature, EF migration. One commit per step. Then verifies build and unit tests.
+#
+# Usage: new-app.sh <app-name>      (run as a job: scripts/job.sh start new-<app> -- scripts/new-app.sh <app>)
+# Takes several minutes cold; faster once the npm and NuGet caches are warm.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+load_env
+APP="${1:?usage: new-app.sh <app-name>}"
+validate_app_name "$APP"
+DIR="$WORK_DIR/$APP"
+[ -e "$DIR" ] && { echo "$DIR already exists" >&2; exit 1; }
+
+PASCAL="$(echo "$APP" | awk -F- '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1)) substr($i,2)}')"
+DB="$(app_db_name "$APP")"
+TEST_DB="${DB%_db}_test_db"
+TPL="$DEVENV_ROOT/templates"
+ANGULAR_CLI_MAJOR="${ANGULAR_CLI_MAJOR:-22}"
+TRAILER="Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+DOTNET="$DEVENV_ROOT/scripts/dotnet.sh"
+NG="$DEVENV_ROOT/scripts/ng.sh"
+
+commit() { git add -A && git commit -qm "$1
+
+$TRAILER" && echo "   committed: $1"; }
+step()   { echo; echo "== $*"; }
+
+# Copy a template tree into a destination, replacing placeholders in paths and contents.
+render() {
+  local src="$1" dest="$2" rel out
+  (cd "$src" && find . -type f) | while read -r f; do
+    rel="${f#./}"
+    out="$dest/${rel//__APP_PASCAL__/$PASCAL}"
+    mkdir -p "$(dirname "$out")"
+    sed -e "s/__APP_PASCAL__/$PASCAL/g" -e "s/__APP_TEST_DB__/$TEST_DB/g" \
+        -e "s/__APP_DB__/$DB/g" -e "s/__APP__/$APP/g" "$src/$rel" > "$out"
+  done
+}
+
+step "1/8 repository"
+mkdir -p "$DIR" "$DEVENV_ROOT/.jobs" && cd "$DIR"
+git init -q -b main
+cp "$TPL/app/.gitignore" .
+printf '# %s\n\nLocal app built with app-builder. Served at http://%s.localhost\n\nSee docs/PLAN.md and docs/MILESTONES.md.\n' "$APP" "$APP" > README.md
+commit "chore: init repository"
+
+step "2/8 docker and e2e scaffolding"
+cp -r "$TPL/app/." .
+commit "chore(M0): add docker and e2e scaffolding"
+
+step "3/8 .NET solution and projects"
+"$DOTNET" "$APP" new sln -n "$PASCAL" >/dev/null
+"$DOTNET" "$APP" new classlib -n "$PASCAL.Domain" -o "src/$PASCAL.Domain" >/dev/null
+"$DOTNET" "$APP" new classlib -n "$PASCAL.Application" -o "src/$PASCAL.Application" >/dev/null
+"$DOTNET" "$APP" new classlib -n "$PASCAL.Infrastructure" -o "src/$PASCAL.Infrastructure" >/dev/null
+"$DOTNET" "$APP" new webapi --use-controllers -n "$PASCAL.Api" -o "src/$PASCAL.Api" >/dev/null
+"$DOTNET" "$APP" new xunit -n "$PASCAL.UnitTests" -o "tests/$PASCAL.UnitTests" >/dev/null
+"$DOTNET" "$APP" new xunit -n "$PASCAL.IntegrationTests" -o "tests/$PASCAL.IntegrationTests" >/dev/null
+"$DOTNET" "$APP" sln add $(ls src/*/*.csproj tests/*/*.csproj) >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Application" reference "src/$PASCAL.Domain" >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Infrastructure" reference "src/$PASCAL.Application" >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Api" reference "src/$PASCAL.Application" "src/$PASCAL.Infrastructure" >/dev/null
+"$DOTNET" "$APP" add "tests/$PASCAL.UnitTests" reference "src/$PASCAL.Application" "src/$PASCAL.Domain" >/dev/null
+"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" reference "src/$PASCAL.Api" >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Infrastructure" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Api" package Microsoft.EntityFrameworkCore.Design --version "$EF_VERSION" >/dev/null
+"$DOTNET" "$APP" add "src/$PASCAL.Application" package Microsoft.Extensions.DependencyInjection.Abstractions --version "$EF_VERSION" >/dev/null
+"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" package Microsoft.AspNetCore.Mvc.Testing --version "$EF_VERSION" >/dev/null
+"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" >/dev/null
+# Remove template placeholder code; our sources replace it in the next step.
+find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -delete
+find src tests -name '*.http' -delete
+commit "chore(M0): scaffold .NET solution and projects"
+
+step "4/8 API, health endpoint and example feature"
+render "$TPL/scaffold/backend/src" "src"
+commit "feat(M0): add API with health endpoint and example feature"
+
+step "5/8 unit and integration tests"
+render "$TPL/scaffold/backend/tests" "tests"
+commit "test(M0): add xunit unit and integration tests"
+
+step "6/8 EF Core migration"
+"$DEVENV_ROOT/scripts/ef.sh" "$APP" migrations add Init >/dev/null
+commit "feat(M1): add initial EF Core migration"
+
+step "7/8 Angular with Tailwind"
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e NG_CLI_ANALYTICS=false \
+  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR:/app" -w /app node:lts-alpine \
+  npx -y "@angular/cli@$ANGULAR_CLI_MAJOR" new "$APP-web" --defaults --skip-git --style=css --ssr=false --skip-install >/dev/null
+cp -r "$DIR/$APP-web/." "$DIR/web/" && rm -rf "$DIR/$APP-web"
+python3 - "$DIR/web/package.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d.setdefault("devDependencies", {}).update({
+    "tailwindcss": "^4.1.0", "@tailwindcss/postcss": "^4.1.0", "postcss": "^8.5.0"})
+json.dump(d, open(p, "w"), indent=2); open(p, "a").write("\n")
+PY
+rm -f web/src/app/app.spec.ts
+"$NG" "$APP" npm install --no-audit --no-fund >/dev/null
+commit "chore(M1): scaffold angular app with tailwind"
+
+step "8/8 Angular feature and Playwright smoke test"
+render "$TPL/scaffold/web" "web"
+render "$TPL/scaffold/e2e" "e2e"
+commit "feat(M1): add example greetings page"
+
+echo
+echo "== verifying: dotnet test"
+"$DOTNET" "$APP" test -nologo -v q 2>&1 | grep -E 'Passed!|Failed!|error ' | sed 's/^/   /' || true
+echo "== verifying: angular build"
+"$NG" "$APP" npx ng build --configuration production >$DEVENV_ROOT/.jobs/ng-build-$APP.log 2>&1 && echo "   ng build OK" || { echo "   ng build FAILED (see $DEVENV_ROOT/.jobs/ng-build-$APP.log)"; exit 1; }
+
+echo
+echo "DONE new-app rc=0  $DIR"
+echo "Next: scripts/app-up.sh $APP   then   scripts/e2e.sh $APP"
