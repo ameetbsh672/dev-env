@@ -13,6 +13,8 @@ test.describe('M0 — foundation', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('health-status')).toContainText('healthy');
+    // Wait for the data to load, so the evidence shows the finished page, not a spinner.
+    await expect(page.getByTestId('greeting-list')).toBeVisible();
     await page.screenshot({ path: evidencePath('M0', 'home'), fullPage: true });
   });
 });
