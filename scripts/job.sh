@@ -72,7 +72,8 @@ case "$cmd" in
     name="${1:?job name required}"; pid="$(cat "$JOBS/$name.pid" 2>/dev/null || true)"
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
       kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
-      sleep 2
+      # Allow cleanup traps (e.g. e2e.sh restoring the database) to finish before forcing.
+      n=0; while kill -0 -- "-$pid" 2>/dev/null && [ "$n" -lt 90 ]; do sleep 1; n=$((n + 1)); done
       kill -KILL -- "-$pid" 2>/dev/null || true
       echo "killed job '$name'"
     else

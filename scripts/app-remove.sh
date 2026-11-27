@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Permanently remove an app: containers, images, both databases and the app folder (git history included).
+# Permanently remove an app: containers, images, its databases and the app folder (git history included).
 # Usage: app-remove.sh <app-name> --yes
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -18,6 +18,6 @@ if [ -f "$DIR/docker-compose.yml" ]; then
   export APP APP_DB="$(app_db_name "$APP")"
   docker compose -p "$APP" -f "$DIR/docker-compose.yml" down --rmi local
 fi
-"$DEVENV_ROOT/scripts/drop-db.sh" "$APP" --test
+"$DEVENV_ROOT/scripts/drop-db.sh" "$APP" --all
 rm -rf -- "$DIR"
 echo "Removed app: $APP"

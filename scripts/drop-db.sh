@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Drop an app's database (and with --test, its integration-test database too). Idempotent.
-# Usage: drop-db.sh <app-name> [--test]
+# Drop an app database. Idempotent.
+# Usage: drop-db.sh <app-name> [--e2e | --all]    default: <app>_db; --all adds the test and e2e databases
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 load_env
 APP="${1:?usage: drop-db.sh <app-name> [--test]}"
 validate_app_name "$APP"
 DB="$(app_db_name "$APP")"
-NAMES=("$DB")
-[ "${2:-}" = "--test" ] && NAMES+=("${DB%_db}_test_db")
+BASE="${DB%_db}"
+case "${2:-}" in
+  "")    NAMES=("$DB") ;;
+  --e2e) NAMES=("${BASE}_e2e_db") ;;
+  --all) NAMES=("$DB" "${BASE}_test_db" "${BASE}_e2e_db") ;;
+  *) echo "unknown option: $2" >&2; exit 2 ;;
+esac
 
 for n in "${NAMES[@]}"; do
   docker exec devenv-sqlserver /opt/mssql-tools18/bin/sqlcmd \
