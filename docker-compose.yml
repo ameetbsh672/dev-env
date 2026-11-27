@@ -63,6 +63,7 @@ services:
     environment:
       HOME: /tmp
       npm_config_cache: /tmp/npm-cache
+      npm_config_prefer_offline: "true"
     ipc: host
     working_dir: /work
     volumes:

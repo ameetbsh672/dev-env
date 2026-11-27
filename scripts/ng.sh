@@ -13,7 +13,7 @@ mkdir -p "$HOME/.cache/devenv-npm"
 
 docker run --rm \
   --user "$(id -u):$(id -g)" \
-  -e HOME=/tmp -e npm_config_cache=/npm-cache \
+  -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true \
   -e NG_CLI_ANALYTICS=false \
   -v "$HOME/.cache/devenv-npm:/npm-cache" \
   -v "$WORK_DIR/$APP/web:/src" \

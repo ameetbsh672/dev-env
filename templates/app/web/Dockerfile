@@ -4,7 +4,7 @@
 FROM node:lts-alpine AS build
 WORKDIR /src
 COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --prefer-offline
 COPY . .
 RUN npx ng build --configuration production && mkdir /out && cp -r dist/*/browser/. /out/
 

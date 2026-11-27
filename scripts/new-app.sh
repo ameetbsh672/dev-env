@@ -20,6 +20,11 @@ ANGULAR_CLI_MAJOR="${ANGULAR_CLI_MAJOR:-22}"
 TRAILER="Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 DOTNET="$DEVENV_ROOT/scripts/dotnet.sh"
 NG="$DEVENV_ROOT/scripts/ng.sh"
+# Run a dotnet command; show its output only if it fails (never hide errors).
+dn() {
+  local log="$DEVENV_ROOT/.jobs/new-app-$APP-dotnet.log"
+  if ! "$DOTNET" "$APP" "$@" >"$log" 2>&1; then echo "dotnet failed: $*" >&2; tail -40 "$log" >&2; exit 1; fi
+}
 
 commit() { git add -A && git commit -qm "$1
 
@@ -51,24 +56,25 @@ cp -r "$TPL/app/." .
 commit "chore(M0): add docker and e2e scaffolding"
 
 step "3/8 .NET solution and projects"
-"$DOTNET" "$APP" new sln -n "$PASCAL" >/dev/null
-"$DOTNET" "$APP" new classlib -n "$PASCAL.Domain" -o "src/$PASCAL.Domain" >/dev/null
-"$DOTNET" "$APP" new classlib -n "$PASCAL.Application" -o "src/$PASCAL.Application" >/dev/null
-"$DOTNET" "$APP" new classlib -n "$PASCAL.Infrastructure" -o "src/$PASCAL.Infrastructure" >/dev/null
-"$DOTNET" "$APP" new webapi --use-controllers -n "$PASCAL.Api" -o "src/$PASCAL.Api" >/dev/null
-"$DOTNET" "$APP" new xunit -n "$PASCAL.UnitTests" -o "tests/$PASCAL.UnitTests" >/dev/null
-"$DOTNET" "$APP" new xunit -n "$PASCAL.IntegrationTests" -o "tests/$PASCAL.IntegrationTests" >/dev/null
-"$DOTNET" "$APP" sln add $(ls src/*/*.csproj tests/*/*.csproj) >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Application" reference "src/$PASCAL.Domain" >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Infrastructure" reference "src/$PASCAL.Application" >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Api" reference "src/$PASCAL.Application" "src/$PASCAL.Infrastructure" >/dev/null
-"$DOTNET" "$APP" add "tests/$PASCAL.UnitTests" reference "src/$PASCAL.Application" "src/$PASCAL.Domain" >/dev/null
-"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" reference "src/$PASCAL.Api" >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Infrastructure" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Api" package Microsoft.EntityFrameworkCore.Design --version "$EF_VERSION" >/dev/null
-"$DOTNET" "$APP" add "src/$PASCAL.Application" package Microsoft.Extensions.DependencyInjection.Abstractions --version "$EF_VERSION" >/dev/null
-"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" package Microsoft.AspNetCore.Mvc.Testing --version "$EF_VERSION" >/dev/null
-"$DOTNET" "$APP" add "tests/$PASCAL.IntegrationTests" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" >/dev/null
+dn new sln -n "$PASCAL"
+dn new classlib --no-restore -n "$PASCAL.Domain" -o "src/$PASCAL.Domain"
+dn new classlib --no-restore -n "$PASCAL.Application" -o "src/$PASCAL.Application"
+dn new classlib --no-restore -n "$PASCAL.Infrastructure" -o "src/$PASCAL.Infrastructure"
+dn new webapi --use-controllers --no-restore -n "$PASCAL.Api" -o "src/$PASCAL.Api"
+dn new xunit --no-restore -n "$PASCAL.UnitTests" -o "tests/$PASCAL.UnitTests"
+dn new xunit --no-restore -n "$PASCAL.IntegrationTests" -o "tests/$PASCAL.IntegrationTests"
+dn sln add $(ls src/*/*.csproj tests/*/*.csproj)
+dn add "src/$PASCAL.Application" reference "src/$PASCAL.Domain"
+dn add "src/$PASCAL.Infrastructure" reference "src/$PASCAL.Application"
+dn add "src/$PASCAL.Api" reference "src/$PASCAL.Application" "src/$PASCAL.Infrastructure"
+dn add "tests/$PASCAL.UnitTests" reference "src/$PASCAL.Application" "src/$PASCAL.Domain"
+dn add "tests/$PASCAL.IntegrationTests" reference "src/$PASCAL.Api"
+dn add "src/$PASCAL.Infrastructure" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" --no-restore
+dn add "src/$PASCAL.Api" package Microsoft.EntityFrameworkCore.Design --version "$EF_VERSION" --no-restore
+dn add "src/$PASCAL.Application" package Microsoft.Extensions.DependencyInjection.Abstractions --version "$EF_VERSION" --no-restore
+dn add "tests/$PASCAL.IntegrationTests" package Microsoft.AspNetCore.Mvc.Testing --version "$EF_VERSION" --no-restore
+dn add "tests/$PASCAL.IntegrationTests" package Microsoft.EntityFrameworkCore.SqlServer --version "$EF_VERSION" --no-restore
+dn restore
 # Remove template placeholder code; our sources replace it in the next step.
 find src tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -delete
 find src tests -name '*.http' -delete
@@ -87,7 +93,7 @@ step "6/8 EF Core migration"
 commit "feat(M1): add initial EF Core migration"
 
 step "7/8 Angular with Tailwind"
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e NG_CLI_ANALYTICS=false \
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true -e NG_CLI_ANALYTICS=false \
   -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR:/app" -w /app node:lts-alpine \
   npx -y "@angular/cli@$ANGULAR_CLI_MAJOR" new "$APP-web" --defaults --skip-git --style=css --ssr=false --skip-install >/dev/null
 cp -r "$DIR/$APP-web/." "$DIR/web/" && rm -rf "$DIR/$APP-web"
