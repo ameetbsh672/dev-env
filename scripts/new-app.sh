@@ -24,7 +24,8 @@ NG="$DEVENV_ROOT/scripts/ng.sh"
 commit() { git add -A && git commit -qm "$1
 
 $TRAILER" && echo "   committed: $1"; }
-step()   { echo; echo "== $*"; }
+T0=$(date +%s); TLAST=$T0
+step()   { local now; now=$(date +%s); echo; echo "== [+$((now - TLAST))s, total $((now - T0))s] $*"; TLAST=$now; }
 
 # Copy a template tree into a destination, replacing placeholders in paths and contents.
 render() {
@@ -114,5 +115,5 @@ echo "== verifying: angular build"
 "$NG" "$APP" npx ng build --configuration production >$DEVENV_ROOT/.jobs/ng-build-$APP.log 2>&1 && echo "   ng build OK" || { echo "   ng build FAILED (see $DEVENV_ROOT/.jobs/ng-build-$APP.log)"; exit 1; }
 
 echo
-echo "DONE new-app rc=0  $DIR"
+echo "DONE new-app rc=0 in $(( $(date +%s) - T0 ))s  $DIR"
 echo "Next: scripts/app-up.sh $APP   then   scripts/e2e.sh $APP"
