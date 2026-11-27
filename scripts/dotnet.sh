@@ -16,7 +16,7 @@ docker run --rm \
   -e MSSQL_SA_PASSWORD \
   --network devnet \
   -v "$WORK_DIR/$APP:/src" \
-  -v devenv-nuget:/tmp/.nuget/packages \
+  -v "$HOME/.cache/devenv-nuget:/tmp/.nuget/packages" \
   -e NUGET_PACKAGES=/tmp/.nuget/packages \
   -w /src \
   "mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION:-10.0}" dotnet "$@"
