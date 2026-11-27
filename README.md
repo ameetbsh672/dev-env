@@ -62,4 +62,5 @@ scripts/job.sh start e2e -- scripts/e2e.sh my-app
 | NuGet "Access denied" under /tmp | cache must be user-owned: `~/.cache/devenv-nuget` (bind mount, not a root volume) |
 | `ECONNREFUSED ::1:80` in Playwright API calls | use `apiGet(page, path)` (in-page fetch), not the `request` fixture |
 | traefik returns 404 for an app | app containers need `traefik.enable=true` and the `devnet` network; run `docker ps` |
+| `/api/health` returns 503 | the API container is down: `docker logs <app>-api` (nginx answers 503 for `/api` when traefik has no API route) |
 | page screenshot shows "Loading…" | wait for the data element before capturing evidence |
