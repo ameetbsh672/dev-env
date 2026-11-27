@@ -67,6 +67,7 @@ services:
     working_dir: /work
     volumes:
       - ${WORK_DIR:-/home/ameet/Work}:/work
+      - ${HOME}/.cache/devenv-npm:/tmp/npm-cache
     networks: [devnet]
 
 volumes:
