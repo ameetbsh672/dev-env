@@ -23,8 +23,11 @@ services:
       - --providers.docker.network=devnet
       - --entrypoints.web.address=:80
       - --log.level=INFO
+    # Loopback only: apps run in Development mode and must not be reachable from the network.
+    # Both addresses are needed because *.localhost can resolve to ::1 or 127.0.0.1.
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
+      - "[::1]:80:80"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [devnet]
