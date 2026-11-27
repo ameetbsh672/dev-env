@@ -9,6 +9,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      args:
+        DOTNET_VERSION: "${DOTNET_VERSION:-10.0}"
     container_name: ${APP}-api
     restart: unless-stopped
     environment:
@@ -26,6 +28,8 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        NODE_IMAGE: "${NODE_IMAGE:-node:26-alpine}"
     container_name: ${APP}-web
     restart: unless-stopped
     networks: [devnet]

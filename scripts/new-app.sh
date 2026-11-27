@@ -90,7 +90,7 @@ commit "feat(M0): add initial EF Core migration"
 
 step "7/8 Angular with Tailwind"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true -e NG_CLI_ANALYTICS=false \
-  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR:/app" -w /app node:lts-alpine \
+  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR:/app" -w /app "${NODE_IMAGE:-node:26-alpine}" \
   npx -y "@angular/cli@$ANGULAR_CLI_MAJOR" new "$APP-web" --defaults --skip-git --style=css --ssr=false --skip-install >/dev/null
 cp -r "$DIR/$APP-web/." "$DIR/web/" && rm -rf "$DIR/$APP-web"
 python3 - "$DIR/web/package.json" <<'PY'
@@ -110,7 +110,7 @@ render "$TPL/scaffold/web" "web" "$APP"
 render "$TPL/scaffold/e2e" "e2e" "$APP"
 # Lockfile now, so it is committed and e2e.sh installs reproducibly.
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true \
-  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR/e2e:/src" -w /src node:lts-alpine \
+  -v "$HOME/.cache/devenv-npm:/npm-cache" -v "$DIR/e2e:/src" -w /src "${NODE_IMAGE:-node:26-alpine}" \
   npm install --package-lock-only --no-audit --no-fund >/dev/null
 commit "feat(M0): add example greetings page"
 

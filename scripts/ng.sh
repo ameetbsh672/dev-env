@@ -18,4 +18,4 @@ docker run --rm \
   -v "$HOME/.cache/devenv-npm:/npm-cache" \
   -v "$WORK_DIR/$APP/web:/src" \
   -w /src \
-  node:lts-alpine "$@"
+  "${NODE_IMAGE:-node:26-alpine}" "$@"

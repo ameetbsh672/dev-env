@@ -10,7 +10,7 @@ IMAGES=(
   "mcr.microsoft.com/playwright:${PLAYWRIGHT_VERSION:-v1.49.0-noble}"
   "mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION:-10.0}"
   "mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION:-10.0}"
-  "node:lts-alpine"
+  "${NODE_IMAGE:-node:26-alpine}"
   "nginx:1.27-alpine"
 )
 fail=0

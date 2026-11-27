@@ -17,6 +17,7 @@ add_pin() { grep -q "^$1=" .env || echo "$1=$2" >> .env; }
 add_pin PLAYWRIGHT_VERSION v1.49.0-noble
 add_pin DOTNET_VERSION 10.0
 add_pin EF_VERSION 10.0.0
+add_pin NODE_IMAGE node:26-alpine
 add_pin WORK_DIR "$HOME/Work"
 
 docker network inspect devnet >/dev/null 2>&1 || docker network create devnet >/dev/null
