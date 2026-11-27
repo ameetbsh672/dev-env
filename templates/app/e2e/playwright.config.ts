@@ -7,6 +7,7 @@ const traefikHost = process.env.DEVNET_TRAEFIK;
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
+  workers: 1, // all specs share one app database, so they must not run concurrently
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
