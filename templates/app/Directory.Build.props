@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- Audit direct packages only: transitive advisories in EF tooling are not actionable here. -->
+    <NuGetAuditMode>direct</NuGetAuditMode>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
