@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wait until http://<app>.localhost/api/health returns 200. On timeout, print container logs and fail.
+# Wait until http://<app>.localhost/api/health answers "Healthy" with 200. On timeout, print container logs and fail.
 # Usage: wait-healthy.sh <app-name> [timeout-seconds]
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -10,8 +10,10 @@ URL="http://$APP.localhost/api/health"
 
 SECONDS=0
 while [ "$SECONDS" -lt "$TIMEOUT" ]; do
-  code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$URL" || true)"
-  [ "$code" = 200 ] && { echo "API healthy: $URL"; exit 0; }
+  reply="$(curl -s -m 5 -w ' %{http_code}' "$URL" || true)"
+  code="${reply##* }"
+  # Check the body too: only the API answers "Healthy".
+  [ "$reply" = "Healthy 200" ] && { echo "API healthy: $URL"; exit 0; }
   sleep 2
 done
 

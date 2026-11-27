@@ -5,8 +5,9 @@ import { apiGet } from './helpers/api';
 test.describe('M0 — foundation', () => {
   test('AC-0.1 health endpoint returns 200 through traefik', async ({ page }) => {
     await page.goto('/');
-    const { status } = await apiGet(page, '/api/health');
+    const { status, body } = await apiGet(page, '/api/health');
     expect(status).toBe(200);
+    expect(body).toBe('Healthy');
   });
 
   test('AC-0.2 home page shows the app title and API status', async ({ page }) => {
