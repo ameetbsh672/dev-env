@@ -1,6 +1,6 @@
 # Local dev environment
 
-Shared Docker infrastructure for all local apps. Every app is served at `http://<app>.localhost`.
+Shared Docker infrastructure for all local apps. Each app is served at `http://<app>.localhost`.
 
 | Service    | What                                   | Address                          |
 |------------|----------------------------------------|----------------------------------|
@@ -8,27 +8,55 @@ Shared Docker infrastructure for all local apps. Every app is served at `http://
 | sqlserver  | SQL Server 2022 (one DB per app)       | localhost,1433 (sa / `.env`)     |
 | playwright | browser tests, same network as apps    | `docker exec devenv-playwright`  |
 
-Apps live in `$WORK_DIR/<app>` (default `~/Work/<app>`) and are described in `templates/app/`.
+Apps live in `$WORK_DIR/<app>` (default `~/Work/<app>`).
+
+## Start here
+
+```bash
+scripts/env-up.sh                       # start shared services (first run creates .env)
+scripts/status.sh                       # what is running, active jobs, stray build processes
+scripts/job.sh start new-myapp -- scripts/new-app.sh my-app   # full scaffold, ~2 min warm
+scripts/job.sh wait new-myapp 540       # block until done (pass a Bash timeout > 540s)
+scripts/job.sh start deploy -- scripts/app-up.sh my-app
+scripts/job.sh start e2e -- scripts/e2e.sh my-app
+```
 
 ## Commands
 
-```bash
-scripts/env-up.sh                 # start shared services (creates .env on first run)
-scripts/env-down.sh               # stop (keeps data); add --wipe to delete databases
-scripts/new-db.sh my-app          # create my_app_db
-scripts/app-up.sh my-app          # build + start api/web for an app
-scripts/app-down.sh my-app
-scripts/e2e.sh my-app             # run Playwright suite in the container
-scripts/dotnet.sh my-app test     # dotnet CLI in a container (no SDK on host)
-scripts/ng.sh my-app npx ng build # node/Angular CLI in a container
-```
+| Command | Purpose |
+|---|---|
+| `env-up.sh [--pull]` | start shared services; `--pull` refreshes base images |
+| `env-down.sh [--wipe]` | stop (keeps data); `--wipe` deletes all databases |
+| `new-app.sh <app>` | scaffold a complete app: repo, .NET, EF migration, Angular+Tailwind, Playwright, verified build |
+| `app-up.sh <app>` / `app-down.sh <app>` | build+start / stop an app's api and web containers |
+| `new-db.sh <app>` | create the app database (idempotent) |
+| `e2e.sh <app> [args]` | run the Playwright suite in the container |
+| `dotnet.sh <app> <args>` | run the dotnet CLI in a container |
+| `ef.sh <app> migrations add <Name>` | EF Core migration with pinned `dotnet-ef` |
+| `ng.sh <app> <cmd>` | run node/npm/ng in a container |
+| `warm.sh` | pull all base images (run as a job) |
+| `job.sh start\|wait\|tail\|ls\|kill` | run long commands as tracked jobs (no polling loops needed) |
+| `status.sh` | one-screen health check |
 
-## Conventions for a new app
-- Kebab-case name, e.g. `task-board` -> `http://task-board.localhost`, database `task_board_db`.
-- `docker-compose.yml`, `Dockerfile.api`, `web/Dockerfile` are copied from `templates/app/`.
-- API is served under `/api` on the same host (no CORS needed).
-- `e2e/` is a Playwright project pinned to the same version as the playwright image (1.49.0).
+## Caches (speed)
+- npm: `~/.cache/devenv-npm` (shared by ng.sh, the Playwright container and Docker builds via BuildKit cache mounts)
+- NuGet: `~/.cache/devenv-nuget` (dotnet.sh and Docker builds)
+- EF tools: `~/.cache/devenv-dotnet-tools`
+- npm uses `prefer-offline`, so cached installs don't wait on the registry.
 
-## Requirements
-Docker Engine with Compose v2, `openssl` (for generating `.env`). Nothing else is installed on the host.
-`*.localhost` resolves to 127.0.0.1 in browsers and modern resolvers (no /etc/hosts edits).
+## Conventions
+- Kebab-case app name, e.g. `task-board` -> `http://task-board.localhost`, DB `task_board_db`.
+- API under `/api` on the same host (no CORS).
+- Playwright pinned to the image version (1.49.0). Change both together.
+
+## Troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| traefik logs "client version 1.24 is too old" | use traefik v3.6 (compose already does) |
+| `Invalid Version:` from npm | edit package.json devDependencies by hand, delete node_modules and package-lock, reinstall |
+| `dotnet tool run` says "run dotnet tool restore" | use `ef.sh`, which calls the pinned tool directly |
+| EF tool "doesn't reference Design" | `Microsoft.EntityFrameworkCore.Design` must be in the startup project (Api) |
+| NuGet "Access denied" under /tmp | cache must be user-owned: `~/.cache/devenv-nuget` (bind mount, not a root volume) |
+| `ECONNREFUSED ::1:80` in Playwright API calls | use `apiGet(page, path)` (in-page fetch), not the `request` fixture |
+| traefik returns 404 for an app | app containers need `traefik.enable=true` and the `devnet` network; run `docker ps` |
+| page screenshot shows "Loading…" | wait for the data element before capturing evidence |
