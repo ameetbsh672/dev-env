@@ -30,12 +30,15 @@ scripts/job.sh start e2e -- scripts/e2e.sh my-app
 | `new-app.sh <app>` | scaffold a complete app: repo, .NET, EF migration, Angular+Tailwind, Playwright, verified build |
 | `app-up.sh <app>` / `app-down.sh <app>` | build+start / stop an app's api and web containers |
 | `new-db.sh <app>` | create the app database (idempotent) |
-| `e2e.sh <app> [args]` | run the Playwright suite in the container |
+| `e2e.sh <app> [--fresh] [--evidence M<n>] [args]` | run the Playwright suite; `--fresh` resets the database |
+| `wait-healthy.sh <app>` | wait for `/api/health`, print logs on failure (used by app-up) |
+| `drop-db.sh <app> [--test]` | drop the app database (and the test database) |
+| `app-remove.sh <app> --yes` | permanently delete an app: containers, images, databases, folder |
 | `dotnet.sh <app> <args>` | run the dotnet CLI in a container |
 | `ef.sh <app> migrations add <Name>` | EF Core migration with pinned `dotnet-ef` |
 | `ng.sh <app> <cmd>` | run node/npm/ng in a container |
 | `warm.sh` | pull all base images (run as a job) |
-| `job.sh start\|wait\|tail\|ls\|kill` | run long commands as tracked jobs (no polling loops needed) |
+| `job.sh start\|wait\|tail\|ls\|kill\|clean` | run long commands as tracked jobs (no polling loops needed) |
 | `status.sh` | one-screen health check |
 
 ## Caches (speed)
