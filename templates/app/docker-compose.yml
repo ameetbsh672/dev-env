@@ -1,0 +1,37 @@
+# App stack. Started by scripts/app-up.sh, which exports APP and APP_DB.
+# Both services join the shared devnet and are routed by traefik on http://<APP>.localhost
+networks:
+  devnet:
+    external: true
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: ${APP}-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Server=devenv-sqlserver,1433;Database=${APP_DB};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+    networks: [devnet]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=devnet"
+      - "traefik.http.routers.${APP}-api.rule=Host(`${APP}.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.${APP}-api.priority=10"
+      - "traefik.http.services.${APP}-api.loadbalancer.server.port=8080"
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: ${APP}-web
+    restart: unless-stopped
+    networks: [devnet]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=devnet"
+      - "traefik.http.routers.${APP}-web.rule=Host(`${APP}.localhost`)"
+      - "traefik.http.routers.${APP}-web.priority=1"
+      - "traefik.http.services.${APP}-web.loadbalancer.server.port=80"

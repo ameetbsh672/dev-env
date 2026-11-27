@@ -1,0 +1,15 @@
+# Multi-stage build for the .NET API. Build context is the app root.
+ARG DOTNET_VERSION=10.0
+
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish $(ls src/*.Api/*.csproj) -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION}
+WORKDIR /app
+COPY --from=build /out .
+EXPOSE 8080
+ENV ASPNETCORE_URLS=http://+:8080
+# Shell form so the glob resolves to the published Api.dll
+ENTRYPOINT ["sh", "-c", "exec dotnet /app/*.Api.dll"]

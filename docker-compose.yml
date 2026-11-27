@@ -1,0 +1,74 @@
+name: devenv
+
+# Shared local infrastructure for all apps.
+#   traefik    -> routes http://<app>.localhost to each app's containers (port 80)
+#   sqlserver  -> one SQL Server instance; each app gets its own database
+#   playwright -> browser test runner; reaches apps through traefik on the devnet network
+
+networks:
+  devnet:
+    name: devnet
+    external: true
+
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: devenv-traefik
+    restart: unless-stopped
+    command:
+      - --api=true
+      - --api.dashboard=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=devnet
+      - --entrypoints.web.address=:80
+      - --log.level=INFO
+    ports:
+      - "80:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [devnet]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=devnet
+      - traefik.http.routers.dashboard.rule=Host(`traefik.localhost`)
+      - traefik.http.routers.dashboard.service=api@internal
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: devenv-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?run scripts/env-up.sh to create .env}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    networks: [devnet]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  playwright:
+    image: mcr.microsoft.com/playwright:${PLAYWRIGHT_VERSION:-v1.49.0-noble}
+    container_name: devenv-playwright
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+      npm_config_cache: /tmp/npm-cache
+    ipc: host
+    working_dir: /work
+    volumes:
+      - ${WORK_DIR:-/home/ameet/Work}:/work
+    networks: [devnet]
+
+volumes:
+  sqldata:
+    name: devenv-sqldata
