@@ -3,7 +3,7 @@
 # Installs the pinned dotnet-ef once into ~/.cache/devenv-dotnet-tools, then runs it.
 # Usage: ef.sh <app-name> migrations add <Name>
 #        ef.sh <app-name> database update
-# Defaults: -p src/*.Infrastructure -s src/*.Api -o Persistence/Migrations
+# Adds -p src/*.Infrastructure -s src/*.Api, and -o Persistence/Migrations for "migrations add".
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 load_env
@@ -20,9 +20,11 @@ if [ -z "$DLL" ]; then
 fi
 REL="${DLL#"$TOOLS"/}"
 
-DEFAULTS=(-p src/"$(ls -d "$WORK_DIR/$APP"/src/*.Infrastructure | xargs basename)" -s src/"$(ls -d "$WORK_DIR/$APP"/src/*.Api | xargs basename)" -o Persistence/Migrations)
-CMD="$1"; shift
-if [ "$CMD" = "migrations" ] && [ "${1:-}" = "add" ]; then
-  exec "$DEVENV_ROOT/scripts/dotnet.sh" "$APP" exec "/tools/$REL" migrations add "$2" "${DEFAULTS[@]}"
+SRC="$WORK_DIR/$APP/src"
+PROJECTS=(-p "src/$(basename "$SRC"/*.Infrastructure)" -s "src/$(basename "$SRC"/*.Api)")
+CMD=("$@")
+# --output-dir is only valid when adding a migration.
+if [ "${1:-}" = "migrations" ] && [ "${2:-}" = "add" ]; then
+  CMD+=(-o Persistence/Migrations)
 fi
-exec "$DEVENV_ROOT/scripts/dotnet.sh" "$APP" exec "/tools/$REL" "$CMD" "$@" "${DEFAULTS[@]}"
+exec "$DEVENV_ROOT/scripts/dotnet.sh" "$APP" exec "/tools/$REL" "${CMD[@]}" "${PROJECTS[@]}"

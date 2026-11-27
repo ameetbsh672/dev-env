@@ -1,22 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace __APP_PASCAL__.IntegrationTests;
 
-// Runs the real API against the shared SQL Server (devenv-sqlserver). Set TEST_CONNECTION_STRING to override.
-public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiCollection.Name)]
+public class ApiTests(ApiFactory factory)
 {
-    private readonly HttpClient _client;
-
-    public ApiTests(WebApplicationFactory<Program> factory)
-    {
-        var testConnection = Environment.GetEnvironmentVariable("TEST_CONNECTION_STRING")
-            ?? $"Server=devenv-sqlserver,1433;Database=__APP_TEST_DB__;User Id=sa;Password={Environment.GetEnvironmentVariable("MSSQL_SA_PASSWORD")};TrustServerCertificate=True";
-
-        _client = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:Default", testConnection)).CreateClient();
-    }
+    private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
     public async Task Health_ReturnsOk()

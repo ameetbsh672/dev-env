@@ -6,6 +6,7 @@
 #   job.sh tail  <name> [lines]       show the last lines of a job's log
 #   job.sh ls                         list jobs and their state
 #   job.sh kill  <name>               stop the job's whole process group
+#   job.sh clean                      delete finished jobs and their logs
 #
 # Each job writes .jobs/<name>.log, .jobs/<name>.pid and .jobs/<name>.exit (exit code).
 # The log ends with "DONE rc=<n>" when the command finishes.
@@ -14,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 JOBS="$ROOT/.jobs"
 mkdir -p "$JOBS"
 
-cmd="${1:?usage: job.sh start|wait|tail|ls|kill ...}"; shift || true
+cmd="${1:?usage: job.sh start|wait|tail|ls|kill|clean ...}"; shift || true
 
 state_of() { # name -> running | done:<rc> | lost | unknown
   local n="$1"
@@ -50,6 +51,16 @@ case "$cmd" in
     ;;
   tail)
     name="${1:?job name required}"; tail -n "${2:-40}" "$JOBS/$name.log"
+    ;;
+  clean)
+    shopt -s nullglob
+    for p in "$JOBS"/*.pid; do
+      n="$(basename "$p" .pid)"
+      [ "$(state_of "$n")" = running ] && continue
+      rm -f "$JOBS/$n.pid" "$JOBS/$n.exit" "$JOBS/$n.log"
+    done
+    rm -f "$JOBS"/verify-*.log "$JOBS"/new-app-*.log "$JOBS"/ng-build-*.log
+    echo "removed finished jobs"
     ;;
   ls)
     shopt -s nullglob

@@ -4,6 +4,7 @@
 #
 # Usage: new-app.sh <app-name>      (run as a job: scripts/job.sh start new-<app> -- scripts/new-app.sh <app>)
 # Takes several minutes cold; faster once the npm and NuGet caches are warm.
+# Set COMMIT_TRAILER (e.g. "Co-Authored-By: Name <email>") to append it to every commit.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 load_env
@@ -21,7 +22,7 @@ DB="$(app_db_name "$APP")"
 TEST_DB="${DB%_db}_test_db"
 TPL="$DEVENV_ROOT/templates"
 ANGULAR_CLI_MAJOR="${ANGULAR_CLI_MAJOR:-22}"
-TRAILER="Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+TRAILER="${COMMIT_TRAILER:-}"
 DOTNET="$DEVENV_ROOT/scripts/dotnet.sh"
 NG="$DEVENV_ROOT/scripts/ng.sh"
 # Run a dotnet command; show its output only if it fails (never hide errors).
@@ -30,9 +31,11 @@ dn() {
   if ! "$DOTNET" "$APP" "$@" >"$log" 2>&1; then echo "dotnet failed: $*" >&2; tail -40 "$log" >&2; exit 1; fi
 }
 
-commit() { git add -A && git commit -qm "$1
-
-$TRAILER" && echo "   committed: $1"; }
+# Commit whatever is staged, adding the trailer only when one was given.
+record() {
+  git commit -qm "$1" ${TRAILER:+-m "$TRAILER"} && echo "   committed: $1"
+}
+commit() { git add -A && record "$1"; }
 T0=$(date +%s); TLAST=$T0
 step()   { local now; now=$(date +%s); echo; echo "== [+$((now - TLAST))s, total $((now - T0))s] $*"; TLAST=$now; }
 
@@ -48,13 +51,13 @@ render() {
   done
 }
 
+"$DEVENV_ROOT/scripts/env-up.sh" >/dev/null
+
 step "1/8 repository"
 mkdir -p "$DIR" "$DEVENV_ROOT/.jobs" && cd "$DIR"
 git init -q -b main
 cp "$TPL/app/.gitignore" .
-if [ -d docs ]; then git add docs && git commit -qm "docs: add project plan and milestones
-
-$TRAILER" && echo "   committed: docs: add project plan and milestones"; fi
+if [ -d docs ]; then git add docs && record "docs: add project plan and milestones"; fi
 printf '# %s\n\nLocal app built with app-builder. Served at http://%s.localhost\n\nSee docs/PLAN.md and docs/MILESTONES.md.\n' "$APP" "$APP" > README.md
 commit "chore: init repository"
 
@@ -97,7 +100,7 @@ commit "test(M0): add xunit unit and integration tests"
 
 step "6/8 EF Core migration"
 "$DEVENV_ROOT/scripts/ef.sh" "$APP" migrations add Init >/dev/null
-commit "feat(M1): add initial EF Core migration"
+commit "feat(M0): add initial EF Core migration"
 
 step "7/8 Angular with Tailwind"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/npm-cache -e npm_config_prefer_offline=true -e NG_CLI_ANALYTICS=false \
@@ -114,18 +117,27 @@ json.dump(d, open(p, "w"), indent=2); open(p, "a").write("\n")
 PY
 rm -f web/src/app/app.spec.ts
 "$NG" "$APP" npm install --no-audit --no-fund >/dev/null
-commit "chore(M1): scaffold angular app with tailwind"
+commit "chore(M0): scaffold angular app with tailwind"
 
 step "8/8 Angular feature and Playwright smoke test"
 render "$TPL/scaffold/web" "web"
 render "$TPL/scaffold/e2e" "e2e"
-commit "feat(M1): add example greetings page"
+commit "feat(M0): add example greetings page"
 
-echo
-echo "== verifying: dotnet test"
-"$DOTNET" "$APP" test -nologo -v q 2>&1 | grep -E 'Passed!|Failed!|error ' | sed 's/^/   /' || true
-echo "== verifying: angular build"
-"$NG" "$APP" npx ng build --configuration production >$DEVENV_ROOT/.jobs/ng-build-$APP.log 2>&1 && echo "   ng build OK" || { echo "   ng build FAILED (see $DEVENV_ROOT/.jobs/ng-build-$APP.log)"; exit 1; }
+# Verification: any failure stops the script with a non-zero exit code.
+verify() {
+  local name="$1" log="$DEVENV_ROOT/.jobs/verify-$APP-$2.log"; shift 2
+  echo; echo "== verifying: $name"
+  if "$@" >"$log" 2>&1; then
+    grep -E 'Passed!|Tests +[0-9]' "$log" | sed 's/^/   /' || true
+    echo "   $name OK"
+  else
+    tail -40 "$log" >&2; echo "   $name FAILED (full log: $log)" >&2; exit 1
+  fi
+}
+verify "dotnet test"   dotnet "$DOTNET" "$APP" test -nologo
+verify "angular tests" ngtest "$NG" "$APP" npx ng test --watch=false
+verify "angular build" ngbuild "$NG" "$APP" npx ng build --configuration production
 
 echo
 echo "DONE new-app rc=0 in $(( $(date +%s) - T0 ))s  $DIR"

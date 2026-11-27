@@ -15,5 +15,6 @@ APP_DIR="$WORK_DIR/$APP"
 
 export APP APP_DB="$(app_db_name "$APP")"
 docker compose -p "$APP" -f "$APP_DIR/docker-compose.yml" up -d --build --wait
+"$DEVENV_ROOT/scripts/wait-healthy.sh" "$APP"
 echo
 echo "App running: http://$APP.localhost"
