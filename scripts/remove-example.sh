@@ -37,7 +37,7 @@ done < <(cd "$PRISTINE" && for t in "${DELETE[@]}"; do [ -e "$t" ] && find "$t" 
 for t in "${DELETE[@]}"; do
   while read -r f; do [ -e "$PRISTINE/$f" ] || changed+=("$f (added)"); done < <(cd "$DIR" && [ -e "$t" ] && find "$t" -type f)
 done
-migrations=$(find "$DIR/src/$P.Infrastructure/Persistence/Migrations" -name '[0-9]*.cs' ! -name '*.Designer.cs' 2>/dev/null | wc -l)
+migrations=$({ find "$DIR/src/$P.Infrastructure/Persistence/Migrations" -name '[0-9]*.cs' ! -name '*.Designer.cs' 2>/dev/null || true; } | wc -l)
 [ "$migrations" -le 1 ] || changed+=("$migrations migrations exist (expected only the scaffold's Init)")
 
 if [ "${#changed[@]}" -gt 0 ]; then
