@@ -42,7 +42,8 @@ docker compose -f "$DEVENV_ROOT/docker-compose.yml" exec -T \
     set -e
     stamp=node_modules/.devenv-installed
     if [ ! -f "$stamp" ] || [ package.json -nt "$stamp" ] || [ package-lock.json -nt "$stamp" ]; then
-      if [ -f package-lock.json ]; then npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      if [ -f package-lock.json ]; then
+        npm ci --no-audit --no-fund 2>/dev/null || { echo "lockfile out of date: running npm install (commit the updated package-lock.json)"; npm install --no-audit --no-fund; }
       else npm install --no-audit --no-fund; fi
       touch "$stamp"
     fi
